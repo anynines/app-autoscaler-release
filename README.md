@@ -36,19 +36,6 @@ through
 | `make deploy-autoscaler`                                                 | deploy Application Autoscaler and register the service broker in CF                    |
 | `make clean`                                                             | remove build artifacts                                                                 |
 
-### Scheduler security backport
-
-Keep the submodule at v15.13.1 and run `make scheduler.build` from the release
-root before packaging. This applies the [XFCC patch](patches/scheduler-xfcc.patch)
-in a temporary copy, runs the authentication tests and builds the WAR for BOSH.
-`make scheduler.test` and `make scheduler.start` use the same patch. Running
-Maven directly in the submodule bypasses the backport.
-
-The [upstream fix](https://github.com/cloudfoundry/app-autoscaler/commit/be12a7d290c29a575b375ae85dbb41dba7f1ca2a)
-requires a forwarded client certificate on the CF HTTP connector. The BOSH
-listener still authenticates clients using mutual TLS. Verify both paths before
-removing the patch when upgrading the submodule.
-
 ## Use Application Autoscaler Service
 
 Refer to [user guide](docs/Readme.md) for the details of how to use the Auto-Scaler service, including policy

@@ -127,18 +127,14 @@ ${db.java-lib-dir} ${db.java-lib-files} &: src/db/pom.xml
 		&& mvn --quiet package --projects='db' ${MVN_OPTS} \
 	&& popd
 
-# Apply the backport in a fresh workspace, never in the pinned submodule.
+# Patch v15.13.1 only for BOSH builds and tests, leaving the submodule unchanged.
 scheduler-prepare = set -eu; \
 	work=$$(mktemp -d target/scheduler.XXXXXXXX); \
 	trap 'rm -rf "$$work"' EXIT; \
 	cp -R '${scheduler-dir}'/{pom.xml,src,db} "$$work/"; \
 	git apply --directory="$$work" patches/scheduler-xfcc.patch
 
-# The local release helper calls these short target names.
-.PHONY: db scheduler scheduler.build
-db: db.java-libs
-scheduler: scheduler.build
-
+.PHONY: scheduler.build
 scheduler-war := scheduler-1.0-SNAPSHOT.war
 scheduler.build:
 	@rm -f '${scheduler-dir}/target/${scheduler-war}'
@@ -441,9 +437,12 @@ go-get-u: $(addsuffix .go-get-u,$(go_modules))
 .PHONY: start-scheduler scheduler.start
 start-scheduler: scheduler.start
 scheduler.start: check-db_type init-db
-	@$(scheduler-prepare); \
-		(cd "$$work" && DB_HOST='${DB_HOST}' mvn spring-boot:run \
-			'-Dspring.config.location=./src/main/resources/application.yml')
+	pushd '${scheduler-dir}'; \
+		echo "Starting the application in $(pwd) …"; \
+		export DB_HOST='${DB_HOST}'; \
+		mvn spring-boot:run \
+			'-Dspring.config.location=./src/main/resources/application.yml'; \
+	popd
 
 # This target is defined here rather than directly in the component “scheduler” itself, because it depends on targets outside that component. In the future, it will be moved back to that component and reference a dependency to a Makefile on the same level – the one for the component it depends on.
 .PHONY: scheduler.test
