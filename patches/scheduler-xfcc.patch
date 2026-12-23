@@ -1,0 +1,136 @@
+diff --git a/src/main/java/org/cloudfoundry/autoscaler/scheduler/filter/HttpAuthFilter.java b/src/main/java/org/cloudfoundry/autoscaler/scheduler/filter/HttpAuthFilter.java
+index d2d2c69a..120d0215 100644
+--- a/src/main/java/org/cloudfoundry/autoscaler/scheduler/filter/HttpAuthFilter.java
++++ b/src/main/java/org/cloudfoundry/autoscaler/scheduler/filter/HttpAuthFilter.java
+@@ -12,4 +12,5 @@ import java.security.cert.X509Certificate;
+ import java.util.Base64;
+ import lombok.RequiredArgsConstructor;
++import org.cloudfoundry.autoscaler.scheduler.conf.CfHttpConfiguration;
+ import org.cloudfoundry.autoscaler.scheduler.conf.CfServerConfiguration;
+ import org.slf4j.Logger;
+@@ -31,4 +32,5 @@ public class HttpAuthFilter extends OncePerRequestFilter {
+   private Logger logger = LoggerFactory.getLogger(this.getClass());
+   private final CfServerConfiguration cfServerConfiguration;
++  private final CfHttpConfiguration cfHttpConfiguration;
+
+   @Override
+@@ -52,16 +54,23 @@ public class HttpAuthFilter extends OncePerRequestFilter {
+       return;
+     }
+-    // Check for XFCC header
++    // Only the CF HTTP connector relies on gorouter's XFCC. BOSH authenticates via mTLS.
++    int cfPort = cfHttpConfiguration.getPort();
++    if (cfPort == 0 || request.getLocalPort() != cfPort) {
++      filterChain.doFilter(request, response);
++      return;
++    }
++
+     String xfccHeader = request.getHeader(XFCC_HEADER);
+     if (xfccHeader == null || xfccHeader.isEmpty()) {
+       logger.warn("Missing X-Forwarded-Client-Cert header, URI={}", request.getRequestURI());
+-      filterChain.doFilter(request, response);
++      response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Missing X-Forwarded-Client-Cert");
+       return;
+     }
+-    validateOrganizationAndSpace(xfccHeader, response);
+-    filterChain.doFilter(request, response);
++    if (isAuthorized(xfccHeader, response)) {
++      filterChain.doFilter(request, response);
++    }
+   }
+
+-  private void validateOrganizationAndSpace(String xfccHeader, HttpServletResponse response)
++  private boolean isAuthorized(String xfccHeader, HttpServletResponse response)
+       throws IOException {
+     logger.info(
+@@ -74,9 +83,12 @@ public class HttpAuthFilter extends OncePerRequestFilter {
+         logger.warn("Unauthorized OrganizationalUnit: " + organizationalUnit);
+         response.sendError(HttpServletResponse.SC_FORBIDDEN, "Unauthorized OrganizationalUnit");
++        return false;
+       }
+-    } catch (CertificateException e) {
++      return true;
++    } catch (CertificateException | IllegalArgumentException e) {
+       logger.warn("Invalid certificate: " + e.getMessage());
+       response.sendError(
+           HttpServletResponse.SC_BAD_REQUEST, "Invalid certificate: " + e.getMessage());
++      return false;
+     }
+   }
+diff --git a/src/test/java/org/cloudfoundry/autoscaler/scheduler/filter/HttpAuthFilterTest.java b/src/test/java/org/cloudfoundry/autoscaler/scheduler/filter/HttpAuthFilterTest.java
+index 7096bbf6..5878dc97 100644
+--- a/src/test/java/org/cloudfoundry/autoscaler/scheduler/filter/HttpAuthFilterTest.java
++++ b/src/test/java/org/cloudfoundry/autoscaler/scheduler/filter/HttpAuthFilterTest.java
+@@ -3,5 +3,5 @@ package org.cloudfoundry.autoscaler.scheduler.filter;
+ import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+
+-import jakarta.servlet.FilterChain;
++import org.cloudfoundry.autoscaler.scheduler.conf.CfHttpConfiguration;
+ import org.cloudfoundry.autoscaler.scheduler.conf.CfServerConfiguration;
+ import org.junit.jupiter.api.BeforeEach;
+@@ -17,5 +17,5 @@ public class HttpAuthFilterTest {
+   private MockHttpServletResponse response;
+
+-  private FilterChain filterChain;
++  private MockFilterChain filterChain;
+   private HttpAuthFilter httpAuthFilter;
+
+@@ -37,11 +37,38 @@ public class HttpAuthFilterTest {
+     Mockito.when(cfServerConfiguration.getHealthserver()).thenReturn(healthServerConfig);
+
+-    httpAuthFilter = new HttpAuthFilter(cfServerConfiguration);
++    CfHttpConfiguration cfHttpConfiguration = new CfHttpConfiguration();
++    cfHttpConfiguration.setPort(8080);
++    request.setLocalPort(8080);
++    httpAuthFilter = new HttpAuthFilter(cfServerConfiguration, cfHttpConfiguration);
+   }
+
+   @Test
+-  public void testDoFilterWithMissingXfccHeaderGetsSkipped() throws Exception {
++  public void rejectsMissingXfccOnCfPort() throws Exception {
++    httpAuthFilter.doFilterInternal(request, response, filterChain);
++    assertThat(response.getStatus()).isEqualTo(401);
++    assertThat(filterChain.getRequest()).isNull();
++  }
++
++  @Test
++  public void rejectsEmptyXfccOnCfPort() throws Exception {
++    request.addHeader("X-Forwarded-Client-Cert", "");
++    httpAuthFilter.doFilterInternal(request, response, filterChain);
++    assertThat(response.getStatus()).isEqualTo(401);
++    assertThat(filterChain.getRequest()).isNull();
++  }
+
++  @Test
++  public void rejectsMalformedBase64OnCfPort() throws Exception {
++    request.addHeader("X-Forwarded-Client-Cert", "not-base64!");
++    httpAuthFilter.doFilterInternal(request, response, filterChain);
++    assertThat(response.getStatus()).isEqualTo(400);
++    assertThat(filterChain.getRequest()).isNull();
++  }
++
++  @Test
++  public void allowsBoshMtlsPortWithoutXfcc() throws Exception {
++    request.setLocalPort(8443);
+     httpAuthFilter.doFilterInternal(request, response, filterChain);
++    assertThat(filterChain.getRequest()).isSameAs(request);
+     assertThat(response.getStatus()).isEqualTo(200);
+   }
+@@ -58,4 +85,5 @@ public class HttpAuthFilterTest {
+
+     assertThat(response.getStatus()).isEqualTo(403);
++    assertThat(filterChain.getRequest()).isNull();
+     assertThat(response.getErrorMessage()).isEqualTo("Unauthorized OrganizationalUnit");
+   }
+@@ -74,4 +102,5 @@ public class HttpAuthFilterTest {
+
+     assertThat(response.getStatus()).isEqualTo(200);
++    assertThat(filterChain.getRequest()).isSameAs(request);
+   }
+
+@@ -87,4 +116,5 @@ public class HttpAuthFilterTest {
+
+     assertThat(response.getStatus()).isEqualTo(400);
++    assertThat(filterChain.getRequest()).isNull();
+     assertThat(response.getErrorMessage())
+         .contains("Invalid certificate: Could not parse certificate");
