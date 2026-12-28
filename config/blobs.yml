@@ -22,3 +22,7 @@ sapmachine-jdk-21.0.8_linux-x64_bin.tar.gz:
   size: 207754346
   object_id: 8a8c75c0-d8d3-4f0f-4f29-4272dc9c000e
   sha: sha256:1438963707aafcf819dd3c7357bddff2d45f78efda1dc377b747ceab8bf75c71
+sapmachine-jdk-21.0.13.1_linux-x64_bin.tar.gz:
+  size: 211643203
+  object_id: a4777f4e-c95c-41fd-7837-aff11325b514
+  sha: sha256:bab2aa98d3f4ca15646a2ee0923b12b9b129e753dfd83c821f972f65a6e2c66c
