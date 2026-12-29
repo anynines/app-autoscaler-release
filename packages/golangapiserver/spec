@@ -146,6 +146,11 @@ files:
 - autoscaler/vendor/github.com/prometheus/procfs/internal/fs/* # gosub
 - autoscaler/vendor/github.com/prometheus/procfs/internal/parsers/* # gosub
 - autoscaler/vendor/github.com/segmentio/asm/base64/* # gosub
+- autoscaler/vendor/github.com/segmentio/asm/cpu/* # gosub
+- autoscaler/vendor/github.com/segmentio/asm/cpu/arm/* # gosub
+- autoscaler/vendor/github.com/segmentio/asm/cpu/arm64/* # gosub
+- autoscaler/vendor/github.com/segmentio/asm/cpu/cpuid/* # gosub
+- autoscaler/vendor/github.com/segmentio/asm/cpu/x86/* # gosub
 - autoscaler/vendor/github.com/segmentio/asm/internal/unsafebytes/* # gosub
 - autoscaler/vendor/github.com/shopspring/decimal/* # gosub
 - autoscaler/vendor/github.com/stretchr/testify/assert/* # gosub
@@ -235,6 +240,7 @@ files:
 - autoscaler/vendor/golang.org/x/oauth2/internal/* # gosub
 - autoscaler/vendor/golang.org/x/sync/errgroup/* # gosub
 - autoscaler/vendor/golang.org/x/sync/semaphore/* # gosub
+- autoscaler/vendor/golang.org/x/sys/cpu/* # gosub
 - autoscaler/vendor/golang.org/x/sys/unix/* # gosub
 - autoscaler/vendor/golang.org/x/sys/windows/* # gosub
 - autoscaler/vendor/golang.org/x/sys/windows/registry/* # gosub
