@@ -1,0 +1,133 @@
+name: app-autoscaler
+version: 16.2.8
+commit_hash: 55a828b6
+uncommitted_changes: false
+jobs:
+- name: eventgenerator
+  version: 5746692409f6dba1195e1c8f0ec6aa505208b20a566abf3470f5e4897cf12ca1
+  fingerprint: 5746692409f6dba1195e1c8f0ec6aa505208b20a566abf3470f5e4897cf12ca1
+  sha1: sha256:397b8d053060435209778615e218f85bb9bc032fb760a4776f31cc542bfdc68e
+  packages:
+  - openjdk-21
+  - db
+  - eventgenerator
+  - common
+  - changeloglockcleaner
+- name: golangapiserver
+  version: 64cb509871a31a828c1afc4d94ea7ed8ecf94396fa861fda6a9eebefe2ee831f
+  fingerprint: 64cb509871a31a828c1afc4d94ea7ed8ecf94396fa861fda6a9eebefe2ee831f
+  sha1: sha256:75b36753fb259c68b58c59cfb3a0bc4c876491353d8707c912b77a0427d1a5e5
+  packages:
+  - golang-1-linux
+  - golangapiserver
+  - db
+  - openjdk-21
+  - common
+  - changeloglockcleaner
+- name: metricsforwarder
+  version: 41b12c8dcc3a4d7f57c7f190c13d0fcb78f0ed88c12f3b7f7df849dd02eb38f7
+  fingerprint: 41b12c8dcc3a4d7f57c7f190c13d0fcb78f0ed88c12f3b7f7df849dd02eb38f7
+  sha1: sha256:1ed008b40ffe634eb70ba8c6b2ea6571a368705ace7c5b7daa82484e7f3da761
+  packages:
+  - db
+  - metricsforwarder
+  - common
+- name: operator
+  version: 590352b3c73a3660efc1563bfaa2e856ee8fbb31a6b69ec07dda9a9332b4c7af
+  fingerprint: 590352b3c73a3660efc1563bfaa2e856ee8fbb31a6b69ec07dda9a9332b4c7af
+  sha1: sha256:299e7e483167bc89ab1d0ec33bf8470e12343c726a79037d63a99685e4233bbb
+  packages:
+  - operator
+  - common
+  - db
+  - openjdk-21
+  - changeloglockcleaner
+- name: scalingengine
+  version: fc813c72ca83fb8f9d3a3ab4ecee7bffbf8375498ae92e1a3da33b317fbe2b3a
+  fingerprint: fc813c72ca83fb8f9d3a3ab4ecee7bffbf8375498ae92e1a3da33b317fbe2b3a
+  sha1: sha256:8884593ad3fe0566c02e1bbf4f156c3a1f51fa19fb70380972da0e1fc0abf33f
+  packages:
+  - openjdk-21
+  - db
+  - scalingengine
+  - common
+  - changeloglockcleaner
+- name: scheduler
+  version: cd17cd58f63018f7e1a3c3dffbe02dd18992776df7d7733c76b187cfef9d3290
+  fingerprint: cd17cd58f63018f7e1a3c3dffbe02dd18992776df7d7733c76b187cfef9d3290
+  sha1: sha256:fb689c21413ca00fc3bba7f48e17979c0bbcd95d66dc5d8b018b95d53ee59590
+  packages:
+  - scheduler
+  - db
+  - openjdk-21
+  - common
+  - changeloglockcleaner
+packages:
+- name: changeloglockcleaner
+  version: 76c189e50c2517d62dfd8ebde4de65cb41ea929848f52299aa4a97443e099f03
+  fingerprint: 76c189e50c2517d62dfd8ebde4de65cb41ea929848f52299aa4a97443e099f03
+  sha1: sha256:deaaab75af819120120a38a1c3e92916fbd2a503e2c6382011424c2de699cc21
+  dependencies:
+  - golang-1-linux
+- name: common
+  version: c5672108ea00b3612f31da4ac566aa0535510b0bc88b390fd0a5c50693b2439e
+  fingerprint: c5672108ea00b3612f31da4ac566aa0535510b0bc88b390fd0a5c50693b2439e
+  sha1: sha256:0fcc907e0419bf0925679a559f3c8a76a9e8034958c8688c25748d9088350c4c
+  dependencies: []
+- name: db
+  version: 34d1b943b8d2b61fcc3b9c1c58bdecc6c4fd3e0e9435ba3bbf8d156493ba0a33
+  fingerprint: 34d1b943b8d2b61fcc3b9c1c58bdecc6c4fd3e0e9435ba3bbf8d156493ba0a33
+  sha1: sha256:8ef645f3e7882282cc9a4069ea0594a5d0d1269a0e0531c9d635eba0f9e8d5c0
+  dependencies:
+  - openjdk-21
+- name: eventgenerator
+  version: 33757b144f2f4ec1ef40e60658573e8ea54e57c7de87b87e8edf16c875cf10ec
+  fingerprint: 33757b144f2f4ec1ef40e60658573e8ea54e57c7de87b87e8edf16c875cf10ec
+  sha1: sha256:167ec2abd7268bac4e01bd19ce5f4992b6dad4674064e357e997d75cf40771d3
+  dependencies:
+  - golang-1-linux
+- name: golang-1-linux
+  version: a2d12250d6eb3803abcaa1b0cd834930d35a98619d1396f01dc0bc81aa70d373
+  fingerprint: a2d12250d6eb3803abcaa1b0cd834930d35a98619d1396f01dc0bc81aa70d373
+  sha1: sha256:207328cc511360293999a5441736cef80a5d4fb6012c2778cfd470688412276a
+  dependencies: []
+- name: golangapiserver
+  version: 1cc027ac21b67822ec85445670bd097f1c0cee1487807a5c9126f082e71aa206
+  fingerprint: 1cc027ac21b67822ec85445670bd097f1c0cee1487807a5c9126f082e71aa206
+  sha1: sha256:1a9144885541dbf6b5a762a9e003aeacd954ed672089cd829a8b72dd4c69a2f9
+  dependencies:
+  - golang-1-linux
+- name: metricsforwarder
+  version: 5c2ae6dbc120fd3d7e3157cdc7034aed5cf4a55c94bd0456ad4b1a83800cd790
+  fingerprint: 5c2ae6dbc120fd3d7e3157cdc7034aed5cf4a55c94bd0456ad4b1a83800cd790
+  sha1: sha256:98d29f7e73b85ddb27e4108cfbe8980103f6949849cf23676a135646fc6d108e
+  dependencies:
+  - golang-1-linux
+- name: openjdk-21
+  version: a404eae81d8faa4bcd6cc26c93331b93ea625c7f3b2c78b05e86b5d59434fefb
+  fingerprint: a404eae81d8faa4bcd6cc26c93331b93ea625c7f3b2c78b05e86b5d59434fefb
+  sha1: sha256:bc79043682aa336796ca660e08f3c48bf698a164dc3e76f3c2f0273e7e06e02e
+  dependencies: []
+- name: operator
+  version: 4e912bad68cfe4b5c10ec7b630213c1926d8c05eb353cbefd4948b4d7382cc73
+  fingerprint: 4e912bad68cfe4b5c10ec7b630213c1926d8c05eb353cbefd4948b4d7382cc73
+  sha1: sha256:1664de2e8709b9f1a617ac9acc4e323b8dfbfd81a6bb59281584dd33f90c0c1c
+  dependencies:
+  - golang-1-linux
+- name: scalingengine
+  version: 47db0ee51217c1d6138d898cbbaa79087035a7d0b81e00d95d1a5772485a324f
+  fingerprint: 47db0ee51217c1d6138d898cbbaa79087035a7d0b81e00d95d1a5772485a324f
+  sha1: sha256:8491a8a5fb493b0f7b5d635dfcf84344e386b9a290dbd652df30cd13fea5c3c5
+  dependencies:
+  - golang-1-linux
+- name: scheduler
+  version: 23dbc82d667cfe08c117971f59a6486e75bd4bcf958bd91a80b8bbe280ad9c9e
+  fingerprint: 23dbc82d667cfe08c117971f59a6486e75bd4bcf958bd91a80b8bbe280ad9c9e
+  sha1: sha256:d0605b5a8351b944897eda8dc774a5b3940973ba3118817daad66013cb83df10
+  dependencies:
+  - openjdk-21
+license:
+  version: 15eb386a0db48f190d29bd28058f5d0d6605f5acde7c6cfc6f014d57747e41f9
+  fingerprint: 15eb386a0db48f190d29bd28058f5d0d6605f5acde7c6cfc6f014d57747e41f9
+  sha1: sha256:6c7a834097b96efc340787fbe5876c1e366de0235def5e2b93fa016c8655535c
+no_compression: false
