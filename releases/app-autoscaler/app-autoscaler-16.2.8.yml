@@ -1,6 +1,6 @@
 name: app-autoscaler
 version: 16.2.8
-commit_hash: 55a828b6
+commit_hash: ef342ff4
 uncommitted_changes: false
 jobs:
 - name: eventgenerator
@@ -92,9 +92,9 @@ packages:
   sha1: sha256:207328cc511360293999a5441736cef80a5d4fb6012c2778cfd470688412276a
   dependencies: []
 - name: golangapiserver
-  version: 1cc027ac21b67822ec85445670bd097f1c0cee1487807a5c9126f082e71aa206
-  fingerprint: 1cc027ac21b67822ec85445670bd097f1c0cee1487807a5c9126f082e71aa206
-  sha1: sha256:1a9144885541dbf6b5a762a9e003aeacd954ed672089cd829a8b72dd4c69a2f9
+  version: 5b27095548aaaca923cac3d356d2c32df05a61312d765e8c13c136b289319d02
+  fingerprint: 5b27095548aaaca923cac3d356d2c32df05a61312d765e8c13c136b289319d02
+  sha1: sha256:5afdc09bb0b62d371386ed1abf967151d303cef07406e36efc09e185c9885b6b
   dependencies:
   - golang-1-linux
 - name: metricsforwarder
