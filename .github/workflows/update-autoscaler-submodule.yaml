@@ -2,57 +2,108 @@
 name: Update Autoscaler Submodule
 
 on:
-  repository_dispatch:
-    types: [autoscaler-release-published]
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release of cloudfoundry/app-autoscaler, e.g. v16.2.8. Default is the latest release
+        required: false
 
 permissions:
   contents: write
   pull-requests: write
+  actions: write # to start the checks for the PR
+
+concurrency:
+  group: ${{ github.workflow }}
 
 jobs:
   update-submodule:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     name: Update autoscaler submodule to new release
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
         with:
           submodules: true
-          token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
       - name: Update submodule to release tag
+        id: update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.release_tag }}
         run: |
-          cd src/autoscaler
-          git fetch origin
-          git checkout ${{ github.event.client_payload.release_tag }}
-          cd ../..
-          git add src/autoscaler
+          tag="${INPUT_TAG:-$(gh api repos/cloudfoundry/app-autoscaler/releases/latest --jq .tag_name)}"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Not a release tag: $tag"
+            exit 1
+          fi
+
+          # The Go and JDK updates are added to this branch by hand, never overwrite it
+          branch="update-autoscaler-$tag"
+          if [ -n "$(git ls-remote --heads origin "refs/heads/$branch")" ]; then
+            echo "::notice::Branch $branch already exists"
+            exit 0
+          fi
+
+          git -C src/autoscaler fetch --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
+          git -C src/autoscaler checkout "$tag"
+          if git diff --quiet -- src/autoscaler; then
+            echo "::notice::Autoscaler is already at $tag"
+            exit 0
+          fi
+
+          {
+            echo "tag=$tag"
+            echo "branch=$branch"
+            echo "go_required=$(awk '/^go /{print $2}' src/autoscaler/go.mod)"
+            echo "go_vendored=$(cat packages/golang-1-linux/version)"
+            echo "jdk=$(cat packages/openjdk-21/version)"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.update.outputs.tag
+        with:
+          go-version-file: src/autoscaler/go.mod
+          cache: false
+
+      - name: Update package specs
+        if: steps.update.outputs.tag
+        run: |
+          make generate-fakes
+          make generate-openapi-generated-clients-and-servers
+          make package-specs
 
       - name: Create Pull Request
-        # https://github.com/peter-evans/create-pull-request/releases/tag/v7.0.8
-        uses: peter-evans/create-pull-request@271a8d0340265f705b14b6d32b9829c1cb33d45e
+        id: pr
+        if: steps.update.outputs.tag
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          commit-message: |
-            Update autoscaler submodule to ${{ github.event.client_payload.release_tag }}
-
-            Release: ${{ github.event.client_payload.release_url }}
-          branch: update-autoscaler-${{ github.event.client_payload.release_tag }}
-          delete-branch: true
-          title: "Update autoscaler to ${{ github.event.client_payload.release_tag }}"
+          token: ${{ github.token }}
+          add-paths: |
+            src/autoscaler
+            packages
+          commit-message: "feat(autoscaler): bump to ${{ steps.update.outputs.tag }}"
+          branch: ${{ steps.update.outputs.branch }}
+          title: "feat(autoscaler): bump to ${{ steps.update.outputs.tag }}"
           body: |
-            ## Autoscaler Submodule Update
+            Updates the `src/autoscaler` submodule and the package specs to [${{ steps.update.outputs.tag }}](https://github.com/cloudfoundry/app-autoscaler/releases/tag/${{ steps.update.outputs.tag }}).
 
-            This PR updates the `src/autoscaler` submodule to the newly released version.
+            ## To do before merging
+            - [ ] Add the ticket to the title
+            - [ ] Read the release notes and list the breaking changes here
+            - [ ] Go: ${{ steps.update.outputs.go_required }} is required, ${{ steps.update.outputs.go_vendored }} is vendored. Vendor a newer version if it is too old
+            - [ ] JDK: ${{ steps.update.outputs.jdk }} is included. Update it if needed
+            - [ ] Deploy a dev release on a test stage
 
-            **Release:** [${{ github.event.client_payload.release_tag }}](${{ github.event.client_payload.release_url }})
-            **Commit:** ${{ github.event.client_payload.commit_sha }}
-
-            ### Changes
-            - Updates `src/autoscaler` submodule reference
-
-            🤖 This PR was automatically created by the release workflow.
-          labels: |
-            dependencies
-            autoscaler-update
-            automated
+      # PRs created with the GitHub token do not trigger other workflows
+      - name: Start checks
+        if: steps.pr.outputs.pull-request-number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.update.outputs.branch }}
+        run: |
+          gh workflow run bosh-release-checks.yaml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          gh workflow run bosh-templates.yaml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
