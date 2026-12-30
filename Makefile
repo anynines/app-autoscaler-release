@@ -127,9 +127,21 @@ ${db.java-lib-dir} ${db.java-lib-files} &: src/db/pom.xml
 		&& mvn --quiet package --projects='db' ${MVN_OPTS} \
 	&& popd
 
-.PHONY:
+# Patch v15.13.1 only for BOSH builds and tests, leaving the submodule unchanged.
+scheduler-prepare = set -eu; \
+	work=$$(mktemp -d target/scheduler.XXXXXXXX); \
+	trap 'rm -rf "$$work"' EXIT; \
+	cp -R '${scheduler-dir}'/{pom.xml,src,db} "$$work/"; \
+	git apply --directory="$$work" patches/scheduler-xfcc.patch
+
+.PHONY: scheduler.build
+scheduler-war := scheduler-1.0-SNAPSHOT.war
 scheduler.build:
-	@make --directory='${scheduler-dir}' build
+	@rm -f '${scheduler-dir}/target/${scheduler-war}'
+	@$(scheduler-prepare); \
+		(cd "$$work" && mvn -B --no-transfer-progress -Dtest=HttpAuthFilterTest package); \
+		mkdir -p '${scheduler-dir}/target'; \
+		mv "$$work/target/${scheduler-war}" '${scheduler-dir}/target/'
 
 # 🚧 To-do: Substitute me by definitions that call the Makefile-targets of the other Makefiles!
 $(addprefix test_,$(go_modules)):
@@ -285,7 +297,7 @@ build/autoscaler-test.tgz: build_all go-mod-tidy go-mod-vendor
 	@echo ' - creating bosh release into build/autoscaler-test.tgz'
 	@bosh create-release --force --timestamp-version --tarball='build/autoscaler-test.tgz'
 
-build/autoscaler-test.tgz_CI_true: go-mod-tidy go-mod-vendor
+build/autoscaler-test.tgz_CI_true: go-mod-tidy go-mod-vendor scheduler.build
 	@echo ' - creating bosh release into ${AUTOSCALER_BOSH_TARBALL_PATH}'
 	@bosh create-release ${AUTOSCALER_BOSH_BUILD_OPTS} --version='${AUTOSCALER_BOSH_VERSION}' --tarball='${AUTOSCALER_BOSH_TARBALL_PATH}'
 
@@ -435,12 +447,9 @@ scheduler.start: check-db_type init-db
 # This target is defined here rather than directly in the component “scheduler” itself, because it depends on targets outside that component. In the future, it will be moved back to that component and reference a dependency to a Makefile on the same level – the one for the component it depends on.
 .PHONY: scheduler.test
 scheduler.test: check-db_type scheduler.test-certificates init-db
-	pushd '${scheduler-dir}'; \
-		echo "Running tests in $(pwd) …"; \
-		export DB_HOST='${DB_HOST}'; \
-		mvn test \
-			--quiet --no-transfer-progress '-Dspring.profiles.include=${db_type}'; \
-	popd
+	@$(scheduler-prepare); \
+		(cd "$$work" && DB_HOST='${DB_HOST}' mvn test \
+			--quiet --no-transfer-progress '-Dspring.profiles.include=${db_type}')
 
 .PHONY: scheduler.test-certificates
 scheduler.test-certificates:
