@@ -1,0 +1,86 @@
+---
+name: Acceptance Tests - kind
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/acceptance-tests-kind.yaml
+      - ci/kind/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}/${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KIND_DEPLOYMENT_PATH: ${{ github.workspace }}/kind-deployment
+  DIRECTOR_PATH: ${{ github.workspace }}/director
+  RELEASE_VERSION: 16.2.8
+  RELEASE_URL: https://a9s-epo-bosh-releases.s3.eu-central-1.amazonaws.com/app-autoscaler-16.2.8.tgz
+  RELEASE_SHA: sha256:fd7a869e6c8040aec450d07dcdaf04b275cbceeaf92ac203e26dafca4303d1a3
+  STEMCELL_URL: https://storage.googleapis.com/bosh-core-stemcells/1.1594/bosh-stemcell-1.1594-warden-boshlite-ubuntu-jammy-go_agent.tgz
+  STEMCELL_SHA: ace871d94dbba42ccbc8cab0f3e94e308d07181b
+  BOSH_CLI_URL: https://github.com/cloudfoundry/bosh-cli/releases/download/v7.11.5/bosh-cli-7.11.5-linux-amd64
+  BOSH_CLI_SHA: 9caf99f34b3a96db21ce75905659c7265fe15784553d1a66bd111675ab8f30e3
+
+jobs:
+  acceptance-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          submodules: true
+
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          repository: cloudfoundry/bosh-deployment
+          ref: fc3397d4f21c515b1f2e841ff2bdca8069cefe2c
+          path: bosh-deployment
+
+      - name: Free disk space and install the BOSH CLI
+        run: |
+          nproc; free -m; df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h /
+          curl -sSfL -o bosh "$BOSH_CLI_URL"
+          echo "$BOSH_CLI_SHA  bosh" | sha256sum -c
+          sudo install bosh /usr/local/bin/bosh && rm bosh
+
+      - name: Start CF
+        uses: cloudfoundry/kind-deployment/.github/actions/setup-cf@82b08bf37bd0685e7e0da9a69cca9120798abc3c
+        with:
+          ref: 82b08bf37bd0685e7e0da9a69cca9120798abc3c
+          install-optional-components: false
+
+      - name: Resources with CF
+        run: free -m; df -h /; docker stats --no-stream
+
+      - name: Start the BOSH director
+        run: |
+          mkdir -p "$DIRECTOR_PATH" && cd "$DIRECTOR_PATH"
+          "$GITHUB_WORKSPACE/bosh-deployment/docker/create-env"
+
+      - name: Resources with CF and director
+        run: free -m; df -h /; docker stats --no-stream
+
+      - name: Deploy app-autoscaler
+        run: ci/kind/deploy-autoscaler.sh
+
+      - name: Diagnostics
+        if: always()
+        run: |
+          set +e
+          free -m; df -h /; docker stats --no-stream; docker ps -a
+          docker logs --tail 30 cf-proxy
+          kubectl get pods -A | grep -v Running
+          cd "$DIRECTOR_PATH" && . ./bosh-env
+          bosh -d autoscaler instances --ps
+          bosh tasks --recent=10 --all
+          mkdir -p /tmp/logs && bosh -d autoscaler logs --dir /tmp/logs
+          cd /tmp/logs
+          for i in 1 2; do find . -name '*.tgz' -execdir tar xzf {} \; -delete 2> /dev/null; done
+          find . -name '*.log' -size +0 | grep -vE 'bosh-dns|audit' | while read -r f; do echo "--- $f"; tail -n 15 "$f" | cut -c1-600; done

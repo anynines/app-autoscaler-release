@@ -1,0 +1,111 @@
+# Replaces everything that comes from a BOSH deployment named "cf" by the CF of kind-deployment.
+# ((cf_proxy_ip)) forwards to the CF router, NATS and log-cache in the kind cluster.
+- type: replace
+  path: /releases/name=app-autoscaler
+  value:
+    name: app-autoscaler
+    version: ((release_version))
+    url: ((release_url))
+    sha1: ((release_sha))
+- type: replace
+  path: /releases/-
+  value:
+    name: os-conf
+    version: 23.0.6
+    url: https://bosh.io/d/github.com/cloudfoundry/os-conf-release?v=23.0.6
+    sha1: sha256:dc949041b1a7c53df891e7695563eb91d64c7400a2ab84fefd1f4a470ee4b4b7
+
+# The CF domain points to 127.0.0.1, so its names need to be overridden on the VMs
+- type: replace
+  path: /addons/-
+  value:
+    name: cf-hosts
+    jobs:
+    - name: pre-start-script
+      release: os-conf
+      properties:
+        script: |
+          #!/bin/bash
+          grep -q "nats.cf-system" /etc/hosts || cat >> /etc/hosts <<EOF
+          ((cf_proxy_ip)) api.((system_domain)) uaa.((system_domain)) log-cache.((system_domain))
+          ((cf_proxy_ip)) nats.cf-system.svc.cluster.local log-cache-syslog.cf-system.svc.cluster.local
+          EOF
+
+# Metrics are sent to log-cache directly
+- type: remove
+  path: /instance_groups/name=metricsforwarder/jobs/name=loggr-syslog-agent
+- type: remove
+  path: /instance_groups/name=metricsforwarder/jobs/name=loggr-syslog-binding-cache
+- type: remove
+  path: /releases/name=loggregator-agent
+- type: replace
+  path: /instance_groups/name=metricsforwarder/jobs/name=metricsforwarder/properties/autoscaler/metricsforwarder/syslog?
+  value:
+    server_address: log-cache-syslog.cf-system.svc.cluster.local
+    port: 8082
+    tls:
+      ca_cert: ((cf_ca))
+      cert: ((cf_cert))
+      key: ((cf_key))
+- type: replace
+  path: /instance_groups/name=metricsforwarder/jobs/name=metricsforwarder/properties/autoscaler/metricsforwarder/metricshandler?
+  value:
+    tls:
+      ca_cert: ((cf_ca))
+
+- type: replace
+  path: /instance_groups/name=scalingengine/jobs/name=route_registrar/consumes
+  value: &nats_links
+    nats: nil
+    nats-tls:
+      instances:
+      - address: nats.cf-system.svc.cluster.local
+      properties:
+        nats:
+          hostname: nats.cf-system.svc.cluster.local
+          port: 4222
+          external:
+            tls:
+              ca: ((cf_ca))
+- type: replace
+  path: /instance_groups/name=scalingengine/jobs/name=route_registrar/properties/nats?
+  value: &nats_tls
+    tls:
+      enabled: true
+      client_cert: ((cf_cert))
+      client_key: ((cf_key))
+
+- type: replace
+  path: /instance_groups/name=apiserver/jobs/name=route_registrar/consumes
+  value: *nats_links
+- type: replace
+  path: /instance_groups/name=apiserver/jobs/name=route_registrar/properties/nats?
+  value: *nats_tls
+
+- type: replace
+  path: /instance_groups/name=scheduler/jobs/name=route_registrar/consumes
+  value: *nats_links
+- type: replace
+  path: /instance_groups/name=scheduler/jobs/name=route_registrar/properties/nats?
+  value: *nats_tls
+
+- type: replace
+  path: /instance_groups/name=operator/jobs/name=route_registrar/consumes
+  value: *nats_links
+- type: replace
+  path: /instance_groups/name=operator/jobs/name=route_registrar/properties/nats?
+  value: *nats_tls
+
+- type: replace
+  path: /instance_groups/name=eventgenerator/jobs/name=route_registrar/consumes
+  value: *nats_links
+- type: replace
+  path: /instance_groups/name=eventgenerator/jobs/name=route_registrar/properties/nats?
+  value: *nats_tls
+
+- type: replace
+  path: /instance_groups/name=metricsforwarder/jobs/name=route_registrar/consumes
+  value: *nats_links
+- type: replace
+  path: /instance_groups/name=metricsforwarder/jobs/name=route_registrar/properties/nats?
+  value: *nats_tls
