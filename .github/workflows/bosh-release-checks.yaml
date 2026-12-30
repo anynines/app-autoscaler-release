@@ -3,6 +3,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: "${{ github.workflow }}/${{ github.ref }}"
   cancel-in-progress: true
@@ -10,15 +13,15 @@ concurrency:
 jobs:
   generate-gosub:
     name: ensure gosub specs are up to date
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/cloudfoundry/app-autoscaler-release-tools:main@sha256:5051e58cc3f83830238ed3185277f884f03a87c92c5e14f355038d9b2f9add8c
+    runs-on: ubuntu-24.04
     steps:
-      - name: Trust my checkout
-        run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
         with:
           submodules: true
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: src/autoscaler/go.mod
+          cache: false
       - name: sync-package-specs
         shell: bash
         run: |
@@ -39,16 +42,21 @@ jobs:
   bosh-release:
     needs: generate-gosub
     name: Create Bosh Release
-    runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/cloudfoundry/app-autoscaler-release-tools:main@sha256:5051e58cc3f83830238ed3185277f884f03a87c92c5e14f355038d9b2f9add8c
+    runs-on: ubuntu-24.04
     steps:
-      - name: Trust my checkout
-        run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"
-
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
         with:
           submodules: true
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: src/autoscaler/go.mod
+          cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install xq
+        run: sudo apt-get update && sudo apt-get install -y xq
       - name: Run Update
         shell: bash
         run: |
@@ -58,7 +66,6 @@ jobs:
           make generate-fakes
           make generate-openapi-generated-clients-and-servers
 
-          export PATH="${PATH}:/usr/local/maven/bin"
           make go-mod-tidy go-mod-vendor db.java-libs scheduler.build
 
       - name: Build Dev Release
@@ -66,7 +73,7 @@ jobs:
         uses: orange-cloudfoundry/bosh-release-action@a124f0c7eda59d3070c66507bcda21196d7e0a90 # v2.1.0
 
       - name: Compile Dev Release
-        uses: cloudfoundry/bosh-compile-action@main
+        uses: cloudfoundry/bosh-compile-action@605a66dd6f28ed33df7206bcb98c4d98753e8b9b # main
         with:
           file: ${{ steps.build.outputs.file }}
           args: --guess --debug
