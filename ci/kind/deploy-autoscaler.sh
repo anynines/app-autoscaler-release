@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
+# Usage: deploy-autoscaler.sh <release tarball>
 # Deploys app-autoscaler with a BOSH director in Docker and connects it to the CF of kind-deployment.
 # Needs a running kind-deployment (KIND_DEPLOYMENT_PATH), a director created with docker/create-env
 # (DIRECTOR_PATH), UAA_ADMIN_SECRET and SERVICE_BROKER_PASSWORD.
 set -euo pipefail
 
+release_tarball="$(realpath "$1")"
+readonly release_tarball
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 readonly system_domain="cf.127-0-0-1.nip.io"
@@ -70,7 +73,10 @@ deploy() {
 	step "Uploading the stemcell"
 	bosh -n upload-stemcell --sha1 "${STEMCELL_SHA}" "${STEMCELL_URL}"
 
-	step "Deploying app-autoscaler ${RELEASE_VERSION}"
+	step "Uploading the release"
+	bosh -n upload-release "${release_tarball}"
+
+	step "Deploying app-autoscaler"
 	bosh cloud-config > "${work_dir}/cloud-config.yml"
 	bosh -n update-cloud-config "${work_dir}/cloud-config.yml" -o ci/kind/cloud-config.yml
 	bosh -n -d autoscaler deploy templates/app-autoscaler.yml \
@@ -90,9 +96,6 @@ deploy() {
 		-v eventgenerator_uaa_skip_ssl_validation=true \
 		-v service_broker_password="${SERVICE_BROKER_PASSWORD}" \
 		-v cf_proxy_ip="${cf_proxy_ip}" \
-		-v release_version="${RELEASE_VERSION}" \
-		-v release_url="${RELEASE_URL}" \
-		-v release_sha="${RELEASE_SHA}" \
 		--var-file cf_ca="${certs}/ca.crt" \
 		--var-file cf_cert="${certs}/all-in-one.crt" \
 		--var-file cf_key="${certs}/all-in-one.key" \

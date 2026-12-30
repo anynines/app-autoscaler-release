@@ -4,9 +4,7 @@
   path: /releases/name=app-autoscaler
   value:
     name: app-autoscaler
-    version: ((release_version))
-    url: ((release_url))
-    sha1: ((release_sha))
+    version: latest
 # bpm before 1.4 can't start jobs on hosts with cgroup v2
 - type: replace
   path: /releases/name=bpm

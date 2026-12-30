@@ -7,6 +7,7 @@ on:
     paths:
       - .github/workflows/acceptance-tests-kind.yaml
       - ci/kind/**
+      - packages/**
 
 permissions:
   contents: read
@@ -18,9 +19,6 @@ concurrency:
 env:
   KIND_DEPLOYMENT_PATH: ${{ github.workspace }}/kind-deployment
   DIRECTOR_PATH: ${{ github.workspace }}/director
-  RELEASE_VERSION: 16.2.8
-  RELEASE_URL: https://a9s-epo-bosh-releases.s3.eu-central-1.amazonaws.com/app-autoscaler-16.2.8.tgz
-  RELEASE_SHA: sha256:fd7a869e6c8040aec450d07dcdaf04b275cbceeaf92ac203e26dafca4303d1a3
   STEMCELL_URL: https://storage.googleapis.com/bosh-core-stemcells/1.1594/bosh-stemcell-1.1594-warden-boshlite-ubuntu-jammy-go_agent.tgz
   STEMCELL_SHA: ace871d94dbba42ccbc8cab0f3e94e308d07181b
   BOSH_CLI_URL: https://github.com/cloudfoundry/bosh-cli/releases/download/v7.11.5/bosh-cli-7.11.5-linux-amd64
@@ -50,6 +48,23 @@ jobs:
           echo "$BOSH_CLI_SHA  bosh" | sha256sum -c
           sudo install bosh /usr/local/bin/bosh && rm bosh
 
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: src/autoscaler/go.mod
+          cache: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build the release
+        run: |
+          make generate-fakes
+          make generate-openapi-generated-clients-and-servers
+          make go-mod-tidy go-mod-vendor db.java-libs scheduler.build
+          bosh create-release --force --version "0.0.0+kind.$GITHUB_RUN_NUMBER" --tarball "$RUNNER_TEMP/release.tgz"
+
       - name: Start CF
         uses: cloudfoundry/kind-deployment/.github/actions/setup-cf@82b08bf37bd0685e7e0da9a69cca9120798abc3c
         with:
@@ -71,12 +86,7 @@ jobs:
         run: |
           SERVICE_BROKER_PASSWORD="$(openssl rand -hex 16)"
           export SERVICE_BROKER_PASSWORD
-          ci/kind/deploy-autoscaler.sh
-
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: src/autoscaler/go.mod
-          cache: false
+          ci/kind/deploy-autoscaler.sh "$RUNNER_TEMP/release.tgz"
 
       - name: Run the broker suite
         run: |
