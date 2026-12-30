@@ -111,7 +111,10 @@ jobs:
             service_name: "autoscaler", service_plan: "autoscaler-free-plan", service_broker: "autoscaler",
             autoscaler_api: "autoscaler.cf.127-0-0-1.nip.io", name_prefix: "ASATS",
             aggregate_interval: 120, default_timeout: 60}' > "$RUNNER_TEMP/acceptance.json"
-          CONFIG="$RUNNER_TEMP/acceptance.json" src/autoscaler/acceptance/bin/test -v --trace broker
+          # bin/test exits without a message if ginkgo isn't installed
+          go -C src/autoscaler/acceptance build -o "$RUNNER_TEMP/ginkgo" github.com/onsi/ginkgo/v2/ginkgo
+          export GINKGO_BINARY="$RUNNER_TEMP/ginkgo" CONFIG="$RUNNER_TEMP/acceptance.json"
+          src/autoscaler/acceptance/bin/test -v --trace broker
 
       - name: Diagnostics
         if: always()
