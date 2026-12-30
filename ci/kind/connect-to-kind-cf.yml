@@ -37,7 +37,8 @@
           ((cf_proxy_ip)) nats.cf-system.svc.cluster.local log-cache-syslog.cf-system.svc.cluster.local
           EOF
 
-# Metrics are sent to log-cache directly
+# TODO: custom metrics are not expected to arrive. metricsforwarder only supports syslog with TLS, but log-cache
+# of kind-deployment expects plain syslog. Needs a solution before running the app suite.
 - type: remove
   path: /instance_groups/name=metricsforwarder/jobs/name=loggr-syslog-agent
 - type: remove

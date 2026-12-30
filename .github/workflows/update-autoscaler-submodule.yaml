@@ -107,3 +107,4 @@ jobs:
         run: |
           gh workflow run bosh-release-checks.yaml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
           gh workflow run bosh-templates.yaml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          gh workflow run acceptance-tests-kind.yaml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"

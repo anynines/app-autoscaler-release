@@ -3,6 +3,7 @@
 # Deploys app-autoscaler with a BOSH director in Docker and connects it to the CF of kind-deployment.
 # Needs a running kind-deployment (KIND_DEPLOYMENT_PATH), a director created with docker/create-env
 # (DIRECTOR_PATH), UAA_ADMIN_SECRET and SERVICE_BROKER_PASSWORD.
+# Runs once per environment. Recreate kind and the director before running it again.
 set -euo pipefail
 
 release_tarball="$(realpath "$1")"
@@ -11,6 +12,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 readonly system_domain="cf.127-0-0-1.nip.io"
 readonly bosh_network="bosh-net"
+# The cloud config of docker/create-env reserves 10.245.0.2-10.245.0.10, the director uses .10.
+# The proxy gets .5 and the kind nodes .6 to .9, docker refuses to connect a fifth node.
 readonly cf_proxy_ip="10.245.0.5"
 readonly certs="${KIND_DEPLOYMENT_PATH}/temp/certs"
 readonly client_id="autoscaler_client_id"

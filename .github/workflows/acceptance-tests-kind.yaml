@@ -1,13 +1,15 @@
 ---
 name: Acceptance Tests - kind
 
+# Takes about 50 minutes, so it only runs for autoscaler bumps and changes to the tests.
+# update-autoscaler-submodule.yaml starts it for the PRs it opens. Start it manually for other changes.
 on:
   workflow_dispatch:
   pull_request:
     paths:
       - .github/workflows/acceptance-tests-kind.yaml
       - ci/kind/**
-      - packages/**
+      - src/autoscaler
 
 permissions:
   contents: read
@@ -79,6 +81,11 @@ jobs:
         if: steps.cf.outcome == 'failure'
         run: |
           sudo ss -Htlnp
+          # The secrets are only set if CF was installed completely
+          if [ -z "$(ss -Htln 'src 127.0.0.2:443')" ] || [ -z "${UAA_ADMIN_SECRET:-}" ]; then
+            echo "::error::CF did not start for another reason, see the step 'Start CF'"
+            exit 1
+          fi
           node_ip="$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')"
           node_port="$(kubectl -n cf-system get service istio-gateway-istio -o jsonpath='{.spec.ports[?(@.port==443)].nodePort}')"
           printf 'defaults\n  mode tcp\n  timeout connect 5s\n  timeout client 1h\n  timeout server 1h\nlisten cf\n  bind :443\n  server cf %s:%s\n' \
@@ -124,6 +131,7 @@ jobs:
           set +e
           free -m; df -h /; docker stats --no-stream; docker ps -a
           docker logs --tail 30 cf-proxy
+          docker logs --tail 30 cf-router
           kubectl get pods -A | grep -v Running
           cd "$DIRECTOR_PATH" && . ./bosh-env
           bosh -d autoscaler instances --ps
