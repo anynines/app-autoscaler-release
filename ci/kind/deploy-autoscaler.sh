@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploys app-autoscaler with a BOSH director in Docker and connects it to the CF of kind-deployment.
 # Needs a running kind-deployment (KIND_DEPLOYMENT_PATH), a director created with docker/create-env
-# (DIRECTOR_PATH) and UAA_ADMIN_SECRET.
+# (DIRECTOR_PATH), UAA_ADMIN_SECRET and SERVICE_BROKER_PASSWORD.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -88,6 +88,7 @@ deploy() {
 		-v eventgenerator_uaa_client_id="${client_id}" \
 		-v eventgenerator_uaa_client_secret="${client_secret}" \
 		-v eventgenerator_uaa_skip_ssl_validation=true \
+		-v service_broker_password="${SERVICE_BROKER_PASSWORD}" \
 		-v cf_proxy_ip="${cf_proxy_ip}" \
 		-v release_version="${RELEASE_VERSION}" \
 		-v release_url="${RELEASE_URL}" \
@@ -106,6 +107,13 @@ check_api() {
 		"https://autoscaler.${system_domain}/v1/info"
 }
 
+register_broker() {
+	step "Registering the service broker"
+	cf create-service-broker autoscaler autoscaler-broker-user "${SERVICE_BROKER_PASSWORD}" \
+		"https://autoscalerservicebroker.${system_domain}"
+	cf service-access -b autoscaler
+}
+
 pushd "${DIRECTOR_PATH}" > /dev/null
 # shellcheck source=/dev/null
 source bosh-env
@@ -115,3 +123,4 @@ connect_networks
 create_uaa_client
 deploy
 check_api
+register_broker

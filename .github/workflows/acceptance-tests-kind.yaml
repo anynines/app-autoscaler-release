@@ -68,7 +68,26 @@ jobs:
         run: free -m; df -h /; docker stats --no-stream
 
       - name: Deploy app-autoscaler
-        run: ci/kind/deploy-autoscaler.sh
+        run: |
+          SERVICE_BROKER_PASSWORD="$(openssl rand -hex 16)"
+          export SERVICE_BROKER_PASSWORD
+          ci/kind/deploy-autoscaler.sh
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: src/autoscaler/go.mod
+          cache: false
+
+      - name: Run the broker suite
+        run: |
+          make -C src/autoscaler build-test-app
+          jq -n --arg password "$CC_ADMIN_PASSWORD" '{
+            api: "api.cf.127-0-0-1.nip.io", admin_user: "ccadmin", admin_password: $password,
+            apps_domain: "apps.127-0-0-1.nip.io", skip_ssl_validation: true, use_http: false,
+            service_name: "autoscaler", service_plan: "autoscaler-free-plan", service_broker: "autoscaler",
+            autoscaler_api: "autoscaler.cf.127-0-0-1.nip.io", name_prefix: "ASATS",
+            aggregate_interval: 120, default_timeout: 60}' > "$RUNNER_TEMP/acceptance.json"
+          CONFIG="$RUNNER_TEMP/acceptance.json" src/autoscaler/acceptance/bin/test -v --trace broker
 
       - name: Diagnostics
         if: always()

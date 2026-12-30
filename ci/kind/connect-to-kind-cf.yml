@@ -7,6 +7,14 @@
     version: ((release_version))
     url: ((release_url))
     sha1: ((release_sha))
+# bpm before 1.4 can't start jobs on hosts with cgroup v2
+- type: replace
+  path: /releases/name=bpm
+  value:
+    name: bpm
+    version: 1.4.47
+    url: https://bosh.io/d/github.com/cloudfoundry/bpm-release?v=1.4.47
+    sha1: sha256:0fd5aed84e46ea7d6e1c9e110fc5d06ad664f97d276b978bb40e70a2dd95ad79
 - type: replace
   path: /releases/-
   value:
