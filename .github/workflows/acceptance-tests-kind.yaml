@@ -67,6 +67,11 @@ jobs:
           make go-mod-tidy go-mod-vendor db.java-libs scheduler.build
           bosh create-release --force --version "0.0.0+kind.$GITHUB_RUN_NUMBER" --tarball "$RUNNER_TEMP/release.tgz"
 
+      - name: Occupy 127.0.0.2:443 (test only)
+        run: |
+          sudo nohup python3 -c 'import socket,time; s=socket.socket(); s.bind(("127.0.0.2",443)); s.listen(); time.sleep(7200)' > /dev/null 2>&1 &
+          sleep 2; sudo ss -Htlnp 'src 127.0.0.2:443'
+
       - name: Start CF
         id: cf
         continue-on-error: true
