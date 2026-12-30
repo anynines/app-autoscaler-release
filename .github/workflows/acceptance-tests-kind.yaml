@@ -66,10 +66,24 @@ jobs:
           bosh create-release --force --version "0.0.0+kind.$GITHUB_RUN_NUMBER" --tarball "$RUNNER_TEMP/release.tgz"
 
       - name: Start CF
+        id: cf
+        continue-on-error: true
         uses: cloudfoundry/kind-deployment/.github/actions/setup-cf@82b08bf37bd0685e7e0da9a69cca9120798abc3c
         with:
           ref: 82b08bf37bd0685e7e0da9a69cca9120798abc3c
           install-optional-components: false
+
+      # Sometimes the container that publishes the CF router on the runner doesn't start
+      - name: Restart the CF load balancer
+        if: steps.cf.outcome == 'failure'
+        run: |
+          sudo ss -Htlnp
+          kubectl -n cf-system get events --field-selector reason=SyncLoadBalancerFailed -o json | jq -r '.items[].message' | tail -c 1500
+          docker ps -aq --filter name=kindccm | xargs -r docker start || true
+          docker logs --tail 20 cloud-provider 2>&1 | tail -c 3000
+          docker ps -aq --filter name=kindccm | xargs -r docker rm -f
+          docker restart cloud-provider
+          make -C kind-deployment login bootstrap-complete
 
       - name: Resources with CF
         run: free -m; df -h /; docker stats --no-stream
