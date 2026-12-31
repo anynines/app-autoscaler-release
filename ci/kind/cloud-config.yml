@@ -1,0 +1,11 @@
+- type: replace
+  path: /vm_types/-
+  value:
+    name: minimal
+- type: replace
+  path: /vm_types/-
+  value:
+    name: small
+- type: replace
+  path: /compilation/workers
+  value: 3
